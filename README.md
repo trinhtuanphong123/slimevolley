@@ -40,7 +40,7 @@ This environment is based on [Neural Slime Volleyball](https://otoro.net/slimevo
 
 - A [tutorial](TRAINING.md) demonstrating several different training methods (e.g. single agent, self-play, evolution) that require only a single CPU machine in most cases. Potentially useful for educational purposes.
 
-- Training scripts (in `training_scripts/`) cover PPO (single-CPU, parallel `VecEnv`, self-play, and pixel/CNN), a genetic algorithm with self-play, and — added in this fork — DQN, QR-DQN (sb3-contrib), and A2C, all via stable-baselines3.
+- Training scripts (in `training_scripts/`) cover PPO (single-CPU, parallel `VecEnv`, self-play, and pixel/CNN) and a genetic algorithm with self-play, plus — added in this fork — DQN / QR-DQN / A2C (stable-baselines3 / sb3-contrib), CMA-ES neuroevolution, imitation learning (Behavior Cloning and a from-scratch GAIL), and a hand-written **Discrete-CrossQ** agent (CrossQ + Discrete SAC).
 
 - A pixel observation mode is available. Observations are directly rendered to numpy arrays and runs on headless cloud machines. The pixel version of the environment mimics gym environments based on the Atari Learning Environment and has been tested on several Atari gym wrappers and RL models tuned for Atari.
 
@@ -196,7 +196,7 @@ It should be relatively straightforward to modify `eval_agents.py` to include yo
 
 The scores below are reference results from the original project against the built-in
 baseline policy. New agents trained with the scripts in `training_scripts/`
-(PPO, GA, DQN, QR-DQN, A2C) can be benchmarked with `eval_agents.py` and added here.
+(PPO, GA, DQN, QR-DQN, A2C, CMA-ES, BC, GAIL, CrossQ) can be benchmarked with `eval_agents.py` and added here.
 
 ### SlimeVolley-v0
 
@@ -261,6 +261,7 @@ episodes vs the built-in baseline (higher is better; max 5.0).
 | CMA-ES | `python training_scripts/train_cmaes.py` | `python eval_agents.py --right ga --rightpath zoo/cmaes/cmaes.json --left baseline` | _TBD_ |
 | Behavior Cloning | `python training_scripts/train_bc.py` | `python eval_agents.py --right bc --left baseline` | _TBD_ |
 | GAIL | `python training_scripts/train_gail.py` | `python eval_agents.py --right gail --left baseline` | _TBD_ |
+| Discrete-CrossQ | `python training_scripts/train_crossq.py` | `python eval_agents.py --right crossq --left baseline` | _TBD_ |
 
 You can also pit any two agents against each other, e.g.
 `python eval_agents.py --right qrdqn --left ga`.

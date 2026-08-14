@@ -2,7 +2,7 @@
 
 Here, we provide training examples of self-play methods (genetic algorithm and PPO) and show that self-play can produce agents that defeat the baseline policy without the need to train against it. Before going into self-play, we first go through examples that use standard RL methods (PPO, A2C, DQN, QR-DQN via [stable-baselines3](https://github.com/DLR-RM/stable-baselines3) / [sb3-contrib](https://github.com/Stable-Baselines-Team/stable-baselines3-contrib)) to train an agent in the standard single-agent environment, where the agent learns by playing against the “expert” baseline policy from [2015](https://otoro.net/slimevolley/).
 
-This fork extends the original tutorial with several additional training scripts: value-based RL (`train_dqn.py`, `train_qrdqn.py`), A2C (`train_a2c.py`), CMA-ES neuroevolution (`train_cmaes.py`), Fictitious Self-Play (upgraded `train_ppo_selfplay.py`), and imitation learning — Behavior Cloning (`train_bc.py`) and GAIL (`train_gail.py`). Each is summarized below.
+This fork extends the original tutorial with several additional training scripts: value-based RL (`train_dqn.py`, `train_qrdqn.py`), A2C (`train_a2c.py`), CMA-ES neuroevolution (`train_cmaes.py`), Fictitious Self-Play (upgraded `train_ppo_selfplay.py`), imitation learning — Behavior Cloning (`train_bc.py`) and GAIL (`train_gail.py`) — and a hand-written Discrete-CrossQ agent (`train_crossq.py`). Each is summarized below.
 
 > **Note (modernized fork):** the training scripts now use stable-baselines3 (`PPO`) on Gymnasium rather than the old TensorFlow `stable-baselines` (`PPO1`). The `PPO1` hyperparameters map to SB3 `PPO` as follows: `timesteps_per_actorbatch`→`n_steps`, `optim_epochs`→`n_epochs`, `optim_stepsize`→`learning_rate`, `optim_batchsize`→`batch_size`, `lam`→`gae_lambda`, `entcoeff`→`ent_coef`, `clip_param`→`clip_range`. Multi-worker training (formerly MPI) now uses SB3's `SubprocVecEnv`.
 
@@ -207,6 +207,65 @@ python eval_agents.py --right gail --left baseline
 ```
 
 Because the reward wrapper shares a live discriminator with the training callback, GAIL here runs in a single process (no `SubprocVecEnv`).
+
+# Advanced Off-Policy RL: Discrete-CrossQ
+
+The methods above mostly wire up existing library algorithms. This section is a
+from-scratch implementation of a recent research algorithm, adapted to
+SlimeVolley's discrete actions — a good base for deeper experiments (e.g. a
+thesis).
+
+[**CrossQ**](https://arxiv.org/abs/1902.05605) (Bhatt et al., ICLR 2024) is an
+off-policy actor-critic that reaches SAC-level (or better) sample efficiency at a
+low update-to-data ratio of 1, by two changes to the critic instead of the usual
+bias-reduction machinery:
+
+1. **No target network.** The TD target is computed from the *same* critic.
+2. **BatchRenorm in the critic**, combined with a **cross-batch** forward pass:
+   the current and next states are concatenated and pushed through the critic in
+   one go, so the normalization statistics are shared and consistent between
+   `Q(s)` and the bootstrap `Q(s')`.
+
+It also uses a wider critic and a low Adam `beta1`. CrossQ's official form (and
+sb3-contrib's `CrossQ`) is **continuous-only**, so to use it on SlimeVolley we
+combine it with **Discrete SAC** ([Christodoulou 2019](https://arxiv.org/abs/1910.07207)):
+the critic outputs a Q-value per action, and the value/actor/temperature losses
+are computed as **analytic expectations** over the finite action set (no action
+sampling). Action space is `Discrete(8)` (all 2³ button combinations).
+
+The implementation lives in [`slimevolleygym/crossq/`](slimevolleygym/crossq/)
+(adapter, BatchRenorm twin critic, categorical actor, replay buffer, agent) with
+the update rule in `agent.py`. One subtlety dominates correctness: **BatchRenorm
+mode must be consistent** between computing the TD target and the actor's Q. The
+implementation keeps the critic in train mode and lets the actor loss **reuse the
+`Q(s)` already produced by the cross-batch forward** (detached), so the BatchRenorm
+running statistics update exactly once per step — the most common bug when
+removing the target network.
+
+**Milestone A** (implemented) trains Discrete-CrossQ directly against the built-in
+baseline:
+
+```
+python training_scripts/train_crossq.py
+```
+
+The script ships with a fast smoke configuration; for a real run use the medium
+budget in [`configs/crossq_medium.yaml`](configs/crossq_medium.yaml)
+(`total_steps ≈ 1M`, `learning_starts = 10_000`, `buffer_size = 500_000`, and a
+wider critic if compute allows). Evaluate the saved agent like any other:
+
+```
+python eval_agents.py --right crossq --left baseline
+```
+
+Planned follow-up milestones (not yet implemented) make this a fuller study:
+**B** — ablation (full CrossQ vs no-BatchRenorm vs re-added target network) to
+isolate what BatchRenorm buys; **C/D** — self-play with a Prioritized Fictitious
+Self-Play opponent pool and internal Elo; **E** — multi-seed report (mean ± std).
+
+> ⚠️ The "medium" hyperparameters (critic width, `beta1`, BatchRenorm warmup)
+> mirror the CrossQ playbook and should be re-checked against the paper before
+> being cited in a report.
 
 # Pixel Observation Environment
 
