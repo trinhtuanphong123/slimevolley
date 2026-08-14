@@ -9,8 +9,32 @@ permissions:
   contents: read
 
 jobs:
+  # Fast gate: byte-compile every source file. py_compile only parses (it does
+  # not import), so this needs no third-party dependencies and catches syntax
+  # errors in seconds before the heavier test job runs.
+  compile:
+    name: Byte-compile (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Byte-compile all sources (package, scripts, tests)
+        run: python -m py_compile slimevolleygym/*.py *.py training_scripts/*.py
+
+  # Full test: install deps, run the headless smoke test (which now also
+  # exercises PPO / A2C / DQN / QR-DQN / BC), and verify SB3 env compatibility.
   test:
-    name: Python ${{ matrix.python-version }}
+    name: Test (Python ${{ matrix.python-version }})
+    needs: compile
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -33,15 +57,12 @@ jobs:
 
       - name: Install CPU PyTorch + training extras
         run: |
-          # Install a CPU-only torch first so the [training] extra reuses it
-          # instead of pulling the (large, CUDA) default wheel.
+          # CPU-only torch first so the [training] extra reuses it instead of
+          # pulling the large CUDA wheel.
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          # Installs stable-baselines3 + tensorboard at the versions declared
-          # in setup.py's [training] extra (keeps CI in sync with the package).
+          # stable-baselines3 + sb3-contrib + cma + tensorboard, at the versions
+          # declared in setup.py's [training] extra.
           pip install -e .[training]
-
-      - name: Byte-compile all sources
-        run: python -m py_compile slimevolleygym/*.py *.py training_scripts/*.py
 
       - name: Headless smoke test
         run: python test_smoke.py

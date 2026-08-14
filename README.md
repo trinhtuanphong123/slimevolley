@@ -238,6 +238,33 @@ Results for pixel observation version of the environment (`SlimeVolleyPixel-v0` 
 |PPO | 0.435 ± 0.961 | 1000 | [link](TRAINING.md)
 |Random Policy | -4.866 ± 0.372 | 1000 | 
 
+### This fork's agents (to benchmark)
+
+The tables above are reference numbers from the original project. This fork adds
+several training scripts; the table below tracks agents trained **here**. To fill
+a row: run its train command (raise `TOTAL_TIMESTEPS` / `MAX_GENERATIONS` in the
+script from the default smoke size to a real budget first — see [TRAINING.md](TRAINING.md)),
+then run its eval command and paste the reported `mean ± std`.
+
+`EvalCallback` writes the best checkpoint to `zoo/<algo>/best_model.zip`
+(CMA-ES/GA write a JSON weight dump instead). Scores are the average over 1000
+episodes vs the built-in baseline (higher is better; max 5.0).
+
+| Method | Train | Evaluate | Avg score vs baseline |
+|---|---|---|---|
+| PPO (parallel) | `python training_scripts/train_ppo_vec.py` | `python eval_agents.py --right ppo --left baseline` | _TBD_ |
+| PPO (self-play / FSP) | `python training_scripts/train_ppo_selfplay.py` | `python eval_agents.py --right ppo --rightpath ppo_selfplay/best_model.zip --left baseline` | _TBD_ |
+| A2C | `python training_scripts/train_a2c.py` | `python eval_agents.py --right a2c --left baseline` | _TBD_ |
+| DQN | `python training_scripts/train_dqn.py` | `python eval_agents.py --right dqn --left baseline` | _TBD_ |
+| QR-DQN | `python training_scripts/train_qrdqn.py` | `python eval_agents.py --right qrdqn --left baseline` | _TBD_ |
+| GA (self-play) | `python training_scripts/train_ga_selfplay.py` | `python eval_agents.py --right ga --rightpath ga_selfplay/ga_<N>.json --left baseline` | _TBD_ |
+| CMA-ES | `python training_scripts/train_cmaes.py` | `python eval_agents.py --right ga --rightpath zoo/cmaes/cmaes.json --left baseline` | _TBD_ |
+| Behavior Cloning | `python training_scripts/train_bc.py` | `python eval_agents.py --right bc --left baseline` | _TBD_ |
+| GAIL | `python training_scripts/train_gail.py` | `python eval_agents.py --right gail --left baseline` | _TBD_ |
+
+You can also pit any two agents against each other, e.g.
+`python eval_agents.py --right qrdqn --left ga`.
+
 ## Credits
 
 This project is a fork of [David Ha's **slimevolleygym**](https://github.com/hardmaru/slimevolleygym), modernized for [Gymnasium](https://gymnasium.farama.org/) and [stable-baselines3](https://github.com/DLR-RM/stable-baselines3). The original environment, the 2015 baseline agent, and the training tutorials are the work of David Ha, used here under the Apache 2.0 License (see [LICENSE](LICENSE)).

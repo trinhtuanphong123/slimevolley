@@ -98,10 +98,53 @@ def test_sb3():
     env.close()
 
 
+def test_new_algorithms():
+    print("[new algorithms]")
+    try:
+        from stable_baselines3 import A2C, DQN
+        from stable_baselines3.common.monitor import Monitor
+    except ImportError:
+        print("  skip - stable-baselines3 not installed")
+        return
+    from slimevolleygym import DiscreteActionWrapper
+
+    denv = DiscreteActionWrapper(gym.make("SlimeVolley-v0"))
+    check(denv.action_space.n == 6, "DiscreteActionWrapper exposes Discrete(6)")
+    check(list(denv.action(2)) == [1, 0, 1], "discrete action maps to button triplet")
+
+    aenv = Monitor(gym.make("SlimeVolley-v0")); aenv.reset(seed=0)
+    A2C("MlpPolicy", aenv, n_steps=16, verbose=0, device="cpu").learn(64)
+    check(True, "A2C trains on SlimeVolley-v0 (MultiBinary)")
+
+    denv2 = Monitor(DiscreteActionWrapper(gym.make("SlimeVolley-v0"))); denv2.reset(seed=0)
+    DQN("MlpPolicy", denv2, learning_starts=32, buffer_size=500, verbose=0, device="cpu").learn(128)
+    check(True, "DQN trains via DiscreteActionWrapper")
+
+    try:
+        from sb3_contrib import QRDQN
+    except ImportError:
+        print("  skip - sb3-contrib not installed (QR-DQN)")
+    else:
+        denv3 = Monitor(DiscreteActionWrapper(gym.make("SlimeVolley-v0"))); denv3.reset(seed=0)
+        QRDQN("MlpPolicy", denv3, learning_starts=32, buffer_size=500,
+              policy_kwargs=dict(n_quantiles=25), verbose=0, device="cpu").learn(128)
+        check(True, "QR-DQN trains via DiscreteActionWrapper")
+
+    try:
+        import torch
+        from slimevolleygym.bc import BCPolicyNet
+    except ImportError:
+        print("  skip - torch not installed (BC)")
+    else:
+        out = BCPolicyNet()(torch.zeros(4, 12))
+        check(tuple(out.shape) == (4, 3), "BCPolicyNet maps 12-dim obs to 3 button logits")
+
+
 if __name__ == "__main__":
     test_state_env()
     test_pixel_env()
     test_rendering()
     test_policies()
     test_sb3()
+    test_new_algorithms()
     print("\nALL SMOKE TESTS PASSED")
