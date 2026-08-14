@@ -12,7 +12,7 @@ import gymnasium as gym
 
 import slimevolleygym
 from slimevolleygym import BaselinePolicy, multiagent_rollout
-from slimevolleygym.mlp import makeSlimePolicy, makeSlimePolicyLite
+from slimevolleygym.mlp import makeSlimePolicyLite
 
 
 def check(cond, msg):
