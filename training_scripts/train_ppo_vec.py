@@ -19,7 +19,11 @@ from stable_baselines3.common.logger import configure
 NUM_TIMESTEPS = int(2e8)
 NUM_ENVS = 96          # set to the number of CPU cores you have
 SEED = 831
-EVAL_EPISODES = 1000
+# Periodic in-training evaluation. Keep this SMALL: EvalCallback runs it
+# repeatedly during training, and each episode is ~1500 steps, so a large value
+# (e.g. 1000) makes evaluation dominate wall-clock time. Use ~1000 only for a
+# final benchmark via eval_agents.py.
+EVAL_EPISODES = 20
 LOGDIR = "ppo_vec"
 
 
@@ -39,8 +43,11 @@ def train():
     env = VecMonitor(SubprocVecEnv([make_env(i) for i in range(NUM_ENVS)]))
     eval_env = VecMonitor(SubprocVecEnv([make_env(1000 + i) for i in range(1)]))
 
+    # With many parallel envs the effective batch is n_steps * NUM_ENVS, so a
+    # shorter rollout keeps updates frequent (n_steps=256 * 96 envs = 24.6k
+    # transitions/update) instead of the ~400k a long rollout would produce.
     model = PPO("MlpPolicy", env,
-                n_steps=4096, batch_size=64, n_epochs=10,
+                n_steps=256, batch_size=64, n_epochs=10,
                 learning_rate=3e-4, gamma=0.99, gae_lambda=0.95,
                 clip_range=0.2, ent_coef=0.0, verbose=1, seed=SEED)
 

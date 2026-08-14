@@ -81,19 +81,6 @@ class SelfPlayCallback(EvalCallback):
     return result
 
 
-def rollout(env, policy):
-  """ play the trained agent against the current champion """
-  obs, _ = env.reset()
-  terminated = False
-  truncated = False
-  total_reward = 0
-  while not (terminated or truncated):
-    action, _states = policy.predict(obs, deterministic=True)
-    obs, reward, terminated, truncated, _ = env.step(action)
-    total_reward += reward
-  return total_reward
-
-
 def train():
   os.makedirs(LOGDIR, exist_ok=True)
   logger = configure(LOGDIR, ["stdout", "csv"])
