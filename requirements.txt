@@ -6,6 +6,7 @@ pyglet>=1.5,<2.0
 
 # The training / evaluation scripts additionally need:
 #   stable-baselines3>=2.9.0
+#   sb3-contrib>=2.9.0   (for the QR-DQN training script)
 #   torch>=2.0
 # Install them with:  pip install slimevolleygym[training]
 # (Parallel training now uses stable-baselines3's VecEnv; mpi4py is no longer

@@ -27,29 +27,12 @@ import os
 import gymnasium as gym
 
 import slimevolleygym
-from slimevolleygym import SlimeVolleyEnv
+from slimevolleygym import DiscreteActionWrapper
 
 from stable_baselines3 import DQN
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.callbacks import EvalCallback
 from stable_baselines3.common.logger import configure
-
-
-class DiscreteActionWrapper(gym.ActionWrapper):
-    """Expose SlimeVolley's MultiBinary(3) controls as a Discrete(6) action
-    space so value-based algorithms (DQN) can train on the state env.
-
-    The 6 actions match SlimeVolleyEnv.action_table:
-      0 NOOP, 1 forward, 2 forward+jump, 3 jump, 4 backward+jump, 5 backward.
-    """
-
-    def __init__(self, env):
-        super().__init__(env)
-        self.action_space = gym.spaces.Discrete(len(SlimeVolleyEnv.action_table))
-        self._table = SlimeVolleyEnv.action_table
-
-    def action(self, action):
-        return self._table[int(action)]
 
 
 # ---- configuration ---------------------------------------------------------

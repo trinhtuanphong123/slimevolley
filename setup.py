@@ -18,6 +18,7 @@ setup(
         # install with: pip install -e .[training]
         'training': [
             'stable-baselines3>=2.9.0',
+            'sb3-contrib>=2.9.0',   # QR-DQN and other contrib algorithms
             'torch>=2.0',
             'tensorboard>=2.9',
         ],
