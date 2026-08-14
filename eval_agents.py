@@ -16,6 +16,7 @@ a2c: A2C trained vs baseline AI (train_a2c.py). Requires a trained stable-baseli
 qrdqn: QR-DQN trained vs baseline AI (train_qrdqn.py). Requires a trained sb3-contrib model.
 ga: Genetic algorithm with tiny network trained using simple tournament selection and self play (train_ga_selfplay.py)
 bc: Behavior Cloning MLP trained to imitate the baseline policy (train_bc.py). Requires torch.
+gail: PPO agent trained with adversarial imitation (train_gail.py). Loaded like a PPO model.
 random: random action agent
 """
 
@@ -120,7 +121,7 @@ def evaluate_multiagent(env, policy0, policy1, render_mode=False, n_trials=1000,
 
 if __name__ == "__main__":
 
-  APPROVED_MODELS = ["baseline", "ppo", "a2c", "qrdqn", "ga", "bc", "random"]
+  APPROVED_MODELS = ["baseline", "ppo", "a2c", "qrdqn", "ga", "bc", "gail", "random"]
 
   def checkchoice(choice):
     return choice.lower() in APPROVED_MODELS
@@ -132,6 +133,7 @@ if __name__ == "__main__":
     "qrdqn": "zoo/qrdqn/best_model.zip",
     "ga": "zoo/ga_sp/ga.json",
     "bc": "zoo/bc/bc_policy.pt",
+    "gail": "zoo/gail/gail_ppo.zip",
     "random": None,
   }
 
@@ -142,6 +144,7 @@ if __name__ == "__main__":
     "qrdqn": QRDQNPolicy,
     "ga": makeSlimePolicyLite,
     "bc": makeBCPolicy,
+    "gail": PPOPolicy,          # GAIL generator is an ordinary PPO model
     "random": RandomPolicy,
   }
 

@@ -2,7 +2,7 @@
 
 Here, we provide training examples of self-play methods (genetic algorithm and PPO) and show that self-play can produce agents that defeat the baseline policy without the need to train against it. Before going into self-play, we first go through examples that use standard RL methods (PPO, A2C, DQN, QR-DQN via [stable-baselines3](https://github.com/DLR-RM/stable-baselines3) / [sb3-contrib](https://github.com/Stable-Baselines-Team/stable-baselines3-contrib)) to train an agent in the standard single-agent environment, where the agent learns by playing against the “expert” baseline policy from [2015](https://otoro.net/slimevolley/).
 
-This fork extends the original tutorial with several additional training scripts: value-based RL (`train_dqn.py`, `train_qrdqn.py`), A2C (`train_a2c.py`), CMA-ES neuroevolution (`train_cmaes.py`), Fictitious Self-Play (upgraded `train_ppo_selfplay.py`), and Behavior Cloning imitation (`train_bc.py`). Each is summarized below.
+This fork extends the original tutorial with several additional training scripts: value-based RL (`train_dqn.py`, `train_qrdqn.py`), A2C (`train_a2c.py`), CMA-ES neuroevolution (`train_cmaes.py`), Fictitious Self-Play (upgraded `train_ppo_selfplay.py`), and imitation learning — Behavior Cloning (`train_bc.py`) and GAIL (`train_gail.py`). Each is summarized below.
 
 > **Note (modernized fork):** the training scripts now use stable-baselines3 (`PPO`) on Gymnasium rather than the old TensorFlow `stable-baselines` (`PPO1`). The `PPO1` hyperparameters map to SB3 `PPO` as follows: `timesteps_per_actorbatch`→`n_steps`, `optim_epochs`→`n_epochs`, `optim_stepsize`→`learning_rate`, `optim_batchsize`→`batch_size`, `lam`→`gae_lambda`, `entcoeff`→`ent_coef`, `clip_param`→`clip_range`. Multi-worker training (formerly MPI) now uses SB3's `SubprocVecEnv`.
 
@@ -191,7 +191,22 @@ python eval_agents.py --right bc --left baseline
 
 One caveat worth understanding: the baseline is a small *recurrent* network, whereas the BC network is memoryless (it sees only the current observation). A memoryless MLP can therefore only *approximate* the baseline, and BC also suffers from the usual distribution-shift problem (small errors compound once the agent drifts into states the demonstrator rarely visited). BC here is best viewed as a demonstration of the imitation pipeline and a warm-start; for a stronger imitator one can gather demonstrations from a better agent, add recurrence, or follow BC with RL fine-tuning.
 
-> **On GAIL / adversarial imitation.** The popular [`imitation`](https://github.com/HumanCompatibleAI/imitation) library (BC, GAIL, AIRL, DAgger) currently pins older `gymnasium` (0.29.x) and `stable-baselines3` (2.2.x), which conflicts with this project's modernized `gymnasium>=1.3` / `stable-baselines3>=2.9` baseline (installing it would downgrade both and break the env). GAIL is therefore not bundled here; if you want it, run it in a separate pinned virtual environment, or implement a minimal GAIL directly (an SB3 PPO generator plus a discriminator network supplying the reward).
+## Adversarial Imitation (GAIL)
+
+BC learns from expert actions in isolation and suffers from distribution shift. [GAIL](https://arxiv.org/abs/1606.03476) (Generative Adversarial Imitation Learning) instead trains the agent to make its *whole trajectory distribution* indistinguishable from the expert's, via a GAN-style setup:
+
+- **Generator:** an SB3 PPO agent playing the game.
+- **Discriminator:** a small network `D(state, action)` trained to tell expert (baseline) transitions from the agent's transitions.
+- The environment reward is **replaced** by an imitation reward `r(s, a) = -log D(s, a)` — the agent is rewarded for producing transitions the discriminator mistakes for the expert's. Training alternates between PPO rollouts and discriminator updates.
+
+The popular [`imitation`](https://github.com/HumanCompatibleAI/imitation) library pins older `gymnasium` (0.29.x) / `stable-baselines3` (2.2.x), which would downgrade this project's `gymnasium>=1.3` / `SB3>=2.9` baseline and break the env. So rather than depend on it, [`train_gail.py`](training_scripts/train_gail.py) implements a small **self-contained GAIL from scratch** (PPO generator + a PyTorch discriminator reward wrapper + an update callback), adding no conflicting dependencies. The result is an ordinary PPO model, so it evaluates through the normal PPO path:
+
+```
+python training_scripts/train_gail.py
+python eval_agents.py --right gail --left baseline
+```
+
+Because the reward wrapper shares a live discriminator with the training callback, GAIL here runs in a single process (no `SubprocVecEnv`).
 
 # Pixel Observation Environment
 
