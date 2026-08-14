@@ -27,12 +27,18 @@ jobs:
           cache: pip
 
       - name: Install package (core deps)
-        run: pip install -e .
-
-      - name: Install CPU PyTorch + stable-baselines3
         run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Install CPU PyTorch + training extras
+        run: |
+          # Install a CPU-only torch first so the [training] extra reuses it
+          # instead of pulling the (large, CUDA) default wheel.
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install stable-baselines3
+          # Installs stable-baselines3 + tensorboard at the versions declared
+          # in setup.py's [training] extra (keeps CI in sync with the package).
+          pip install -e .[training]
 
       - name: Byte-compile all sources
         run: python -m py_compile slimevolleygym/*.py *.py training_scripts/*.py

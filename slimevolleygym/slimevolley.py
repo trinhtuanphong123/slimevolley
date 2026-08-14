@@ -1112,6 +1112,26 @@ class FrameStack(gym.Wrapper):
     assert len(self.frames) == self.n_frames
     return np.concatenate(list(self.frames), axis=2)
 
+class DiscreteActionWrapper(gym.ActionWrapper):
+  """Expose SlimeVolley's MultiBinary(3) controls as a Discrete(6) action space.
+
+  Value-based algorithms such as DQN / QR-DQN require a discrete action space,
+  but the state env exposes MultiBinary(3) (forward / backward / jump). This
+  wrapper presents Discrete(6) and maps each action index back to the button
+  triplet via SlimeVolleyEnv.action_table (the same 6-action set used by the
+  Atari-style variant):
+
+    0 NOOP, 1 forward, 2 forward+jump, 3 jump, 4 backward+jump, 5 backward.
+  """
+
+  def __init__(self, env):
+    super().__init__(env)
+    self.action_space = spaces.Discrete(len(SlimeVolleyEnv.action_table))
+    self._table = SlimeVolleyEnv.action_table
+
+  def action(self, action):
+    return self._table[int(action)]
+
 #####################
 # helper functions: #
 #####################

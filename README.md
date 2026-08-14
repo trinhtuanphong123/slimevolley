@@ -12,15 +12,11 @@ Slime Volleyball is a game created in the early 2000s by an unknown author.
 
 ---
 
-**Update (May 12, 2022):** This environment has been ported over to [EvoJAX](https://github.com/google/evojax), hardware-accelerated neuroevolution toolkit that allows SlimeVolley to run on GPUs, enabling training time in minutes rather than hours.
-
----
-
 SlimeVolleyGym is a simple gym environment for testing single and multi-agent reinforcement learning algorithms.
 
 The game is very simple: the agent's goal is to get the ball to land on the ground of its opponent's side, causing its opponent to lose a life. Each agent starts off with five lives. The episode ends when either agent loses all five lives, or after 3000 timesteps has passed. An agent receives a reward of +1 when its opponent loses or -1 when it loses a life.
 
-This environment is based on [Neural Slime Volleyball](https://otoro.net/slimevolley/), a JavaScript game I created in [2015](https://blog.otoro.net/2015/03/28/neural-slime-volleyball/) that used self-play and evolution to train a simple neural network agent to play the game better than most human players. I decided to port it over to Python as a lightweight and fast gym environment as a testbed for more advanced RL methods such as multi-agent, self-play, continual learning, and imitation learning algorithms.
+This environment is based on [Neural Slime Volleyball](https://otoro.net/slimevolley/), a JavaScript game created by David Ha in [2015](https://blog.otoro.net/2015/03/28/neural-slime-volleyball/) that used self-play and evolution to train a simple neural network agent to play the game better than most human players. It was ported to Python as a lightweight and fast gym environment — a testbed for more advanced RL methods such as multi-agent, self-play, continual learning, and imitation learning. (See [Credits](#credits).)
 
 ### Note: Regarding Libraries
 
@@ -44,6 +40,8 @@ This environment is based on [Neural Slime Volleyball](https://otoro.net/slimevo
 
 - A [tutorial](TRAINING.md) demonstrating several different training methods (e.g. single agent, self-play, evolution) that require only a single CPU machine in most cases. Potentially useful for educational purposes.
 
+- Training scripts (in `training_scripts/`) cover PPO (single-CPU, parallel `VecEnv`, self-play, and pixel/CNN), a genetic algorithm with self-play, and — added in this fork — DQN, QR-DQN (sb3-contrib), and A2C, all via stable-baselines3.
+
 - A pixel observation mode is available. Observations are directly rendered to numpy arrays and runs on headless cloud machines. The pixel version of the environment mimics gym environments based on the Atari Learning Environment and has been tested on several Atari gym wrappers and RL models tuned for Atari.
 
 - The opponent's observation is made available in the optional `info` object returned by `env.step()` for both state and pixel settings. The observations are constructed as if the agent is always playing on the right court, even if it is playing on the left court, so an agent trained to play on one side can play on the other side without adjustment.
@@ -52,17 +50,11 @@ This environment is meant to complement existing simple benchmark tasks, such as
 
 ## Installation
 
-Install from pip package, if you only want to use the gym environment, but don't want the example usage scripts:
+Install the environment and example scripts from this repository:
 
 ```
-pip install slimevolleygym
-```
-
-Install from the repo, if you want basic usage demos, training scripts, pre-trained models:
-
-```
-git clone https://github.com/hardmaru/slimevolleygym.git
-cd slimevolleygym
+git clone https://github.com/trinhtuanphong123/slimevolley.git
+cd slimevolley
 pip install -e .
 ```
 
@@ -202,18 +194,19 @@ It should be relatively straightforward to modify `eval_agents.py` to include yo
 
 ## Leaderboard
 
-Below are scores achieved by various algorithms and links to their implementations. Feel free to add yours here:
+The scores below are reference results from the original project against the built-in
+baseline policy. New agents trained with the scripts in `training_scripts/`
+(PPO, GA, DQN, QR-DQN, A2C) can be benchmarked with `eval_agents.py` and added here.
 
 ### SlimeVolley-v0
 
 |Method|Average Score|Episodes|Other Info
 |---|---|---|---|
 |Maximum Possible Score|5.0|  | 
-|PPO | 1.377 ± 1.133 | 1000 | [link](https://github.com/hardmaru/slimevolleygym/blob/master/TRAINING.md)
-|GA (Self-Play) | 0.353 ± 0.728 | 1000 | [link](https://github.com/hardmaru/slimevolleygym/blob/master/TRAINING.md)
-|PPO (Self-Play) | -0.371 ± 1.085 | 1000 | [link](https://github.com/hardmaru/slimevolleygym/blob/master/TRAINING.md)
+|PPO | 1.377 ± 1.133 | 1000 | [link](TRAINING.md)
+|GA (Self-Play) | 0.353 ± 0.728 | 1000 | [link](TRAINING.md)
+|PPO (Self-Play) | -0.371 ± 1.085 | 1000 | [link](TRAINING.md)
 |Random Policy | -4.866 ± 0.372 | 1000 | 
-|[Add Method](https://github.com/hardmaru/slimevolleygym/edit/master/README.md) |  |  |  
 
 ### SlimeVolley-v0 (Sample Efficiency)
 
@@ -221,19 +214,17 @@ For sample efficiency, we can measure how many timesteps it took to train an age
 
 |Method| Timesteps (Best) | Timesteps (Median)| Trials | Other Info
 |---|---|---|---|---|
-|PPO | 1.274M | 2.998M | 17 | [link](https://github.com/hardmaru/slimevolleygym/blob/master/TRAINING.md)
-|[Add Method](https://github.com/hardmaru/slimevolleygym/edit/master/README.md) |  |  |  | 
+|PPO | 1.274M | 2.998M | 17 | [link](TRAINING.md)
 
 ### SlimeVolley-v0 (Against Other Agents)
 
-Table of average scores achieved versus agents other than the default baseline policy ([1000 episodes](https://github.com/hardmaru/slimevolleygym/blob/master/eval_agents.py)):
+Table of average scores achieved versus agents other than the default baseline policy (1000 episodes via [eval_agents.py](eval_agents.py)):
 
 |Method|Baseline|PPO|GA (Self-Play)| Other Info
 |---|---|---|---|---|
-|PPO |  1.377 ± 1.133 | — | -3.128 ± 1.509 | [link](https://github.com/hardmaru/slimevolleygym/blob/master/TRAINING.md)
-|GA (Self-Play) | 0.353 ± 0.728  | 3.128 ± 1.509 | — | [link](https://github.com/hardmaru/slimevolleygym/blob/master/TRAINING.md)
-|PPO (Self-Play) | -0.371 ± 1.085  | 0.119 ± 1.46 | -0.42 ± 0.717 | [link](https://github.com/hardmaru/slimevolleygym/blob/master/TRAINING.md)
-|[Add Method](https://github.com/hardmaru/slimevolleygym/edit/master/README.md) |  |  |
+|PPO |  1.377 ± 1.133 | — | -3.128 ± 1.509 | [link](TRAINING.md)
+|GA (Self-Play) | 0.353 ± 0.728  | 3.128 ± 1.509 | — | [link](TRAINING.md)
+|PPO (Self-Play) | -0.371 ± 1.085  | 0.119 ± 1.46 | -0.42 ± 0.717 | [link](TRAINING.md)
 
 It is interesting to note that while GA (Self-Play) did not perform as well against the baseline policy compared to PPO, it is a superior policy if evaluated against the PPO method that trained directly against the baseline policy.
 
@@ -244,29 +235,9 @@ Results for pixel observation version of the environment (`SlimeVolleyPixel-v0` 
 |Pixel Observation|Average Score|Episodes|Other Info
 |---|---|---|---|
 |Maximum Possible Score|5.0| | |
-|PPO | 0.435 ± 0.961 | 1000 | [link](https://github.com/hardmaru/slimevolleygym/blob/master/TRAINING.md)
+|PPO | 0.435 ± 0.961 | 1000 | [link](TRAINING.md)
 |Random Policy | -4.866 ± 0.372 | 1000 | 
-|[Add Method](https://github.com/hardmaru/slimevolleygym/edit/master/README.md) |  | (>= 1000) | 
 
-## Publications
+## Credits
 
-If you have publications, articles, projects, blog posts that use this environment, feel free to add a link here via a [PR](https://github.com/hardmaru/slimevolleygym/edit/master/README.md).
-
-## Citation
-
-<!--<p align="left">
-  <img width="100%" src="https://media.giphy.com/media/WsMaF3xeATeiCv7dBq/giphy.gif"></img></img>
-</p>-->
-
-Please use this BibTeX to cite this repository in your publications:
-
-```
-@misc{slimevolleygym,
-  author = {David Ha},
-  title = {Slime Volleyball Gym Environment},
-  year = {2020},
-  publisher = {GitHub},
-  journal = {GitHub repository},
-  howpublished = {\url{https://github.com/hardmaru/slimevolleygym}},
-}
-```
+This project is a fork of [David Ha's **slimevolleygym**](https://github.com/hardmaru/slimevolleygym), modernized for [Gymnasium](https://gymnasium.farama.org/) and [stable-baselines3](https://github.com/DLR-RM/stable-baselines3). The original environment, the 2015 baseline agent, and the training tutorials are the work of David Ha, used here under the Apache 2.0 License (see [LICENSE](LICENSE)).

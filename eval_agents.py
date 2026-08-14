@@ -12,7 +12,11 @@ BaselinePolicy: Default built-in opponent policy (trained in earlier 2015 projec
 
 baseline: Baseline Policy (built-in AI). Simple 120-param RNN.
 ppo: PPO trained vs baseline AI (train_ppo_vec.py). Requires a trained stable-baselines3 model.
+a2c: A2C trained vs baseline AI (train_a2c.py). Requires a trained stable-baselines3 model.
+qrdqn: QR-DQN trained vs baseline AI (train_qrdqn.py). Requires a trained sb3-contrib model.
 ga: Genetic algorithm with tiny network trained using simple tournament selection and self play (train_ga_selfplay.py)
+bc: Behavior Cloning MLP trained to imitate the baseline policy (train_bc.py). Requires torch.
+gail: PPO agent trained with adversarial imitation (train_gail.py). Loaded like a PPO model.
 random: random action agent
 """
 
@@ -27,16 +31,38 @@ from time import sleep
 
 np.set_printoptions(threshold=20, precision=4, suppress=True, linewidth=200)
 
-PPO = None  # from stable_baselines3 import PPO  (only imported if a ppo agent is used)
-
 
 class PPOPolicy:
   def __init__(self, path):
     assert os.path.exists(path), path + " doesn't exist. Train a PPO model first."
+    from stable_baselines3 import PPO
     self.model = PPO.load(path)
   def predict(self, obs):
     action, state = self.model.predict(obs, deterministic=True)
     return action
+
+
+class A2CPolicy:
+  def __init__(self, path):
+    assert os.path.exists(path), path + " doesn't exist. Train an A2C model first."
+    from stable_baselines3 import A2C
+    self.model = A2C.load(path)
+  def predict(self, obs):
+    action, state = self.model.predict(obs, deterministic=True)
+    return action
+
+
+class QRDQNPolicy:
+  # QR-DQN uses a Discrete(6) action space; map the index back to the
+  # MultiBinary(3) button triplet the env expects (via action_table).
+  def __init__(self, path):
+    assert os.path.exists(path), path + " doesn't exist. Train a QR-DQN model first."
+    from sb3_contrib import QRDQN
+    self.model = QRDQN.load(path)
+    self.action_table = slimevolleygym.SlimeVolleyEnv.action_table
+  def predict(self, obs):
+    action, state = self.model.predict(obs, deterministic=True)
+    return self.action_table[int(action)]
 
 
 class RandomPolicy:
@@ -48,6 +74,12 @@ class RandomPolicy:
 
 def makeBaselinePolicy(_):
   return BaselinePolicy()
+
+
+def makeBCPolicy(path):
+  # lazy import so torch is only required when a BC agent is actually used
+  from slimevolleygym.bc import BCPolicy
+  return BCPolicy(path)
 
 
 def rollout(env, policy0, policy1, seed, render_mode=False):
@@ -89,7 +121,7 @@ def evaluate_multiagent(env, policy0, policy1, render_mode=False, n_trials=1000,
 
 if __name__ == "__main__":
 
-  APPROVED_MODELS = ["baseline", "ppo", "ga", "random"]
+  APPROVED_MODELS = ["baseline", "ppo", "a2c", "qrdqn", "ga", "bc", "gail", "random"]
 
   def checkchoice(choice):
     return choice.lower() in APPROVED_MODELS
@@ -97,14 +129,22 @@ if __name__ == "__main__":
   PATH = {
     "baseline": None,
     "ppo": "zoo/ppo/best_model.zip",
+    "a2c": "zoo/a2c/best_model.zip",
+    "qrdqn": "zoo/qrdqn/best_model.zip",
     "ga": "zoo/ga_sp/ga.json",
+    "bc": "zoo/bc/bc_policy.pt",
+    "gail": "zoo/gail/gail_ppo.zip",
     "random": None,
   }
 
   MODEL = {
     "baseline": makeBaselinePolicy,
     "ppo": PPOPolicy,
+    "a2c": A2CPolicy,
+    "qrdqn": QRDQNPolicy,
     "ga": makeSlimePolicyLite,
+    "bc": makeBCPolicy,
+    "gail": PPOPolicy,          # GAIL generator is an ordinary PPO model
     "random": RandomPolicy,
   }
 
@@ -149,10 +189,6 @@ if __name__ == "__main__":
     assert os.path.exists(args.leftpath), args.leftpath + " doesn't exist."
     path1 = args.leftpath
     print("path of left model", path1)
-
-  if c0.startswith("ppo") or c1.startswith("ppo"):
-    from stable_baselines3 import PPO as _PPO
-    PPO = _PPO  # rebind the module-level name used by PPOPolicy
 
   policy0 = MODEL[c0](path0)  # the right agent
   policy1 = MODEL[c1](path1)  # the left agent
