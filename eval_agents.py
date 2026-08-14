@@ -15,6 +15,7 @@ ppo: PPO trained vs baseline AI (train_ppo_vec.py). Requires a trained stable-ba
 a2c: A2C trained vs baseline AI (train_a2c.py). Requires a trained stable-baselines3 model.
 qrdqn: QR-DQN trained vs baseline AI (train_qrdqn.py). Requires a trained sb3-contrib model.
 ga: Genetic algorithm with tiny network trained using simple tournament selection and self play (train_ga_selfplay.py)
+bc: Behavior Cloning MLP trained to imitate the baseline policy (train_bc.py). Requires torch.
 random: random action agent
 """
 
@@ -74,6 +75,12 @@ def makeBaselinePolicy(_):
   return BaselinePolicy()
 
 
+def makeBCPolicy(path):
+  # lazy import so torch is only required when a BC agent is actually used
+  from slimevolleygym.bc import BCPolicy
+  return BCPolicy(path)
+
+
 def rollout(env, policy0, policy1, seed, render_mode=False):
   """ play one agent vs the other in modified gym-style loop. """
   obs0, _ = env.reset(seed=seed)
@@ -113,7 +120,7 @@ def evaluate_multiagent(env, policy0, policy1, render_mode=False, n_trials=1000,
 
 if __name__ == "__main__":
 
-  APPROVED_MODELS = ["baseline", "ppo", "a2c", "qrdqn", "ga", "random"]
+  APPROVED_MODELS = ["baseline", "ppo", "a2c", "qrdqn", "ga", "bc", "random"]
 
   def checkchoice(choice):
     return choice.lower() in APPROVED_MODELS
@@ -124,6 +131,7 @@ if __name__ == "__main__":
     "a2c": "zoo/a2c/best_model.zip",
     "qrdqn": "zoo/qrdqn/best_model.zip",
     "ga": "zoo/ga_sp/ga.json",
+    "bc": "zoo/bc/bc_policy.pt",
     "random": None,
   }
 
@@ -133,6 +141,7 @@ if __name__ == "__main__":
     "a2c": A2CPolicy,
     "qrdqn": QRDQNPolicy,
     "ga": makeSlimePolicyLite,
+    "bc": makeBCPolicy,
     "random": RandomPolicy,
   }
 
