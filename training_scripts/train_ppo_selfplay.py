@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 
-# Simple self-play PPO trainer (stable-baselines3).
+# Self-play PPO trainer with Fictitious Self-Play (stable-baselines3).
 #
-# The opponent inside the environment is replaced by the latest "champion"
-# (a previously checkpointed version of the agent). A new champion is promoted
-# only when the current agent beats the previous one by BEST_THRESHOLD.
+# A pool of past "champions" is kept on disk (history_*.zip). Instead of always
+# facing the single latest champion, each episode samples an opponent from the
+# whole pool (Fictitious Self-Play). This prevents the agent from overfitting to
+# — and cycling against — one specific opponent, which makes the learned policy
+# stronger and more robust. A new champion is promoted only when the current
+# agent beats its evaluation opponents by BEST_THRESHOLD.
 #
 # Requires stable-baselines3: pip install slimevolleygym[training]
 
 import os
+import random
 import gymnasium as gym
 import slimevolleygym
 
@@ -25,6 +29,12 @@ EVAL_FREQ = int(1e5)
 EVAL_EPISODES = int(1e2)
 BEST_THRESHOLD = 0.5  # must achieve a mean score above this to replace prev best self
 
+# Fictitious Self-Play: each episode faces the newest champion with probability
+# OPPONENT_LATEST_PROB, otherwise an opponent sampled uniformly from the pool of
+# all past champions. 1.0 recovers the old "always latest" behaviour.
+OPPONENT_LATEST_PROB = 0.5
+MODEL_CACHE_SIZE = 20  # cap on cached loaded opponents (bounds memory)
+
 LOGDIR = "ppo_selfplay"
 
 
@@ -35,6 +45,7 @@ class SlimeVolleySelfPlayEnv(slimevolleygym.SlimeVolleyEnv):
     self.policy = self          # the opponent policy is 'self'
     self.best_model = None
     self.best_model_filename = None
+    self._model_cache = {}      # filename -> loaded PPO model (FSP opponent pool)
 
   def predict(self, obs):  # the opponent's policy
     if self.best_model is None:
@@ -43,19 +54,32 @@ class SlimeVolleySelfPlayEnv(slimevolleygym.SlimeVolleyEnv):
       action, _ = self.best_model.predict(obs, deterministic=True)
       return action
 
+  def _sample_opponent(self, modellist):
+    # modellist is sorted oldest -> newest.
+    if len(modellist) == 1 or random.random() < OPPONENT_LATEST_PROB:
+      return modellist[-1]           # face the latest champion
+    return random.choice(modellist)  # otherwise sample uniformly from the pool
+
+  def _get_model(self, filename):
+    # cache loaded opponents so re-sampling the same champion is cheap
+    model = self._model_cache.get(filename)
+    if model is None:
+      model = PPO.load(filename, env=self)
+      if len(self._model_cache) >= MODEL_CACHE_SIZE:
+        self._model_cache.pop(next(iter(self._model_cache)))  # bound memory
+      self._model_cache[filename] = model
+    return model
+
   def reset(self, *, seed=None, options=None):
-    # load the latest champion model if one exists
-    modellist = ([f for f in os.listdir(LOGDIR) if f.startswith("history")]
-                 if os.path.exists(LOGDIR) else [])
-    modellist.sort()
+    # Fictitious Self-Play: sample an opponent from the pool of past champions
+    # instead of always using the latest one.
+    modellist = sorted(f for f in os.listdir(LOGDIR)
+                       if f.startswith("history")) if os.path.exists(LOGDIR) else []
     if len(modellist) > 0:
-      filename = os.path.join(LOGDIR, modellist[-1])  # the latest best model
+      filename = os.path.join(LOGDIR, self._sample_opponent(modellist))
       if filename != self.best_model_filename:
-        print("loading model: ", filename)
         self.best_model_filename = filename
-        if self.best_model is not None:
-          del self.best_model
-        self.best_model = PPO.load(filename, env=self)
+        self.best_model = self._get_model(filename)
     return super(SlimeVolleySelfPlayEnv, self).reset(seed=seed, options=options)
 
 
