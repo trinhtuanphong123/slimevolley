@@ -140,6 +140,36 @@ def test_new_algorithms():
         check(tuple(out.shape) == (4, 3), "BCPolicyNet maps 12-dim obs to 3 button logits")
 
 
+def test_crossq():
+    print("[crossq]")
+    try:
+        import numpy as _np
+        from slimevolleygym.crossq import (SlimeVolleyDiscrete8, CrossQAgent,
+                                           CrossQConfig, ReplayBuffer)
+    except ImportError:
+        print("  skip - torch / sb3-contrib not installed (CrossQ)")
+        return
+
+    denv = SlimeVolleyDiscrete8(gym.make("SlimeVolley-v0"))
+    check(denv.action_space.n == 8, "SlimeVolleyDiscrete8 exposes Discrete(8)")
+    check(list(denv.action(5)) == [1, 0, 1], "Discrete(8) index decodes to button bits")
+
+    cfg = CrossQConfig(critic_hidden=(64, 64), actor_hidden=(64, 64))
+    agent = CrossQAgent(cfg)
+    buf = ReplayBuffer(500, cfg.obs_dim)
+    obs, _ = denv.reset(seed=0)
+    for _ in range(200):
+        a = denv.action_space.sample()   # Discrete(8) index; wrapper decodes it
+        nobs, r, term, trunc, _ = denv.step(a)
+        buf.add(obs, a, r, nobs, float(term))
+        obs = nobs if not (term or trunc) else denv.reset()[0]
+
+    losses = [agent.update(buf.sample(64), step)["critic_loss"] for step in range(1, 6)]
+    check(all(_np.isfinite(l) for l in losses), "CrossQ update runs without NaN/inf")
+    act = agent.act(obs, deterministic=True)
+    check(len(denv.action(act)) == 3, "CrossQ actor produces a valid discrete action")
+
+
 if __name__ == "__main__":
     test_state_env()
     test_pixel_env()
@@ -147,4 +177,5 @@ if __name__ == "__main__":
     test_policies()
     test_sb3()
     test_new_algorithms()
+    test_crossq()
     print("\nALL SMOKE TESTS PASSED")

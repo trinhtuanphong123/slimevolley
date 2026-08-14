@@ -18,6 +18,7 @@ qrdqn: QR-DQN trained vs baseline AI (train_qrdqn.py). Requires a trained sb3-co
 ga: Genetic algorithm with tiny network trained using simple tournament selection and self play (train_ga_selfplay.py)
 bc: Behavior Cloning MLP trained to imitate the baseline policy (train_bc.py). Requires torch.
 gail: PPO agent trained with adversarial imitation (train_gail.py). Loaded like a PPO model.
+crossq: Discrete-CrossQ agent (train_crossq.py). Requires torch + sb3-contrib.
 random: random action agent
 """
 
@@ -96,6 +97,12 @@ def makeBCPolicy(path):
   return BCPolicy(path)
 
 
+def makeCrossQPolicy(path):
+  # lazy import so torch / sb3-contrib are only required when used
+  from slimevolleygym.crossq import CrossQPolicy
+  return CrossQPolicy(path)
+
+
 def rollout(env, policy0, policy1, seed, render_mode=False):
   """ play one agent vs the other in modified gym-style loop. """
   obs0, _ = env.reset(seed=seed)
@@ -135,7 +142,7 @@ def evaluate_multiagent(env, policy0, policy1, render_mode=False, n_trials=1000,
 
 if __name__ == "__main__":
 
-  APPROVED_MODELS = ["baseline", "ppo", "a2c", "dqn", "qrdqn", "ga", "bc", "gail", "random"]
+  APPROVED_MODELS = ["baseline", "ppo", "a2c", "dqn", "qrdqn", "ga", "bc", "gail", "crossq", "random"]
 
   def checkchoice(choice):
     return choice.lower() in APPROVED_MODELS
@@ -149,6 +156,7 @@ if __name__ == "__main__":
     "ga": "zoo/ga_sp/ga.json",
     "bc": "zoo/bc/bc_policy.pt",
     "gail": "zoo/gail/gail_ppo.zip",
+    "crossq": "zoo/crossq/crossq.pt",
     "random": None,
   }
 
@@ -161,6 +169,7 @@ if __name__ == "__main__":
     "ga": makeSlimePolicyLite,
     "bc": makeBCPolicy,
     "gail": PPOPolicy,          # GAIL generator is an ordinary PPO model
+    "crossq": makeCrossQPolicy,
     "random": RandomPolicy,
   }
 

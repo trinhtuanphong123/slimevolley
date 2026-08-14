@@ -1,0 +1,26 @@
+# Discrete-CrossQ "medium" config (reference).
+#
+# train_crossq.py currently uses a fast SMOKE configuration inline; these are the
+# "medium" values from the CrossQ playbook for a real Milestone-A run. Verify the
+# starred values against the CrossQ paper (Bhatt et al., ICLR 2024) before citing.
+seed: 0
+total_steps: 1_000_000        # SlimeVolley is light; ~1-2M is enough for the medium run
+learning_starts: 10_000
+buffer_size: 500_000
+batch_size: 256
+gamma: 0.99
+utd_ratio: 1                  # CrossQ needs no high UTD (unlike REDQ)
+policy_delay: 3               # update actor/alpha less often than the critic (TD3-style)
+# --- no tau / target network ---
+lr_actor: 1.0e-3
+lr_critic: 1.0e-3
+lr_alpha: 1.0e-3
+adam_betas: [0.5, 0.999]      # * CrossQ recommends a low beta1
+# critic (wide, per paper); use [1024, 1024] if compute-limited (CPU/Windows)
+critic_hidden: [2048, 2048]   # *
+actor_hidden: [256, 256]
+batchrenorm_momentum: 0.01    # PyTorch-convention momentum (~0.99 running average)
+batchrenorm_warmup: 100_000   # * r_max / d_max ramp-up window
+# entropy target (discrete): H_target = scale * log|A|
+target_entropy_scale: 0.7
+n_actions: 8                  # Discrete(8): all 2^3 button combinations
